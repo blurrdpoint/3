@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Калькуляторы для водителей — исправленная версия</title>
+<style>
+  :root{
+    --glass-bg: rgba(255,255,255,0.12);
+    --glass-border: rgba(255,255,255,0.15);
+    --accent: #ffd24d;
+    --text: #f7f7f7;
+  }
+  html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial;background:#060606;color:var(--text);-webkit-font-smoothing:antialiased}
+  /* background layers (money) */
+  .bg{position:fixed;inset:0;z-index:-3;overflow:hidden}
+  .bg .layer{position:absolute;inset:-10%;background-repeat:no-repeat;background-position:center;background-size:cover;filter:blur(6px) saturate(0.9) contrast(0.95) brightness(0.85);opacity:0.55;transform:scale(1.05)}
+  .bg .layer.euro{background-image:url('https://images.unsplash.com/photo-1543163521-1bf539c55f12?q=80&w=1800&auto=format&fit=crop');animation:drift1 40s linear infinite}
+  .bg .layer.dollar{background-image:url('https://images.unsplash.com/photo-1512758017271-7e6a58b3a5c5?q=80&w=1800&auto=format&fit=crop');animation:drift2 46s linear infinite;mix-blend-mode:screen;opacity:0.45}
+  @keyframes drift1{0%{transform:translateX(-6%) translateY(-4%) scale(1.06) rotate(-1deg)}50%{transform:translateX(6%) translateY(4%) scale(1.03) rotate(1deg)}100%{transform:translateX(-6%) translateY(-4%) scale(1.06) rotate(-1deg)}}
+  @keyframes drift2{0%{transform:translateX(6%) translateY(4%) scale(1.03) rotate(0.5deg)}50%{transform:translateX(-6%) translateY(-4%) scale(1.05) rotate(-0.5deg)}100%{transform:translateX(6%) translateY(4%) scale(1.03) rotate(0.5deg)}}
+  .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg, rgba(0,0,0,0.45), rgba(0,0,0,0.65));z-index:1}
+
+  /* topbar */
+  .topbar{position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-8px);z-index:30;display:flex;gap:8px;opacity:0;pointer-events:none;transition:all .35s ease}
+  .topbar.visible{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}
+  .tab{padding:8px 12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);cursor:pointer;color:var(--text);font-weight:600}
+  .tab.active{background:linear-gradient(90deg, rgba(255,210,77,0.15), rgba(255,210,77,0.06));border-color:rgba(255,210,77,0.28)}
+
+  /* center menu fixed */
+  .menu-fixed{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .35s ease,transform .35s ease}
+  .menu-fixed.hidden{opacity:0;transform:translate(-50%,-40%);pointer-events:none}
+
+  .menu-fixed h1{margin:0;font-size:20px}
+  .bigBtns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  .bigBtn{background:linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));border:1px solid rgba(255,255,255,0.12);padding:14px 18px;border-radius:12px;min-width:140px;text-align:center;cursor:pointer;color:var(--text);font-weight:700;backdrop-filter:blur(6px);box-shadow:0 8px 30px rgba(0,0,0,0.55);transition:transform .12s ease}
+  .bigBtn:hover{transform:translateY(-4px)}
+
+  /* main container */
+  .container{position:relative;z-index:25;max-width:920px;margin:28px auto;padding:20px;box-sizing:border-box}
+  .card{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:18px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 12px 40px rgba(0,0,0,0.6);display:block;max-width:900px;margin:80px auto 40px;opacity:0;transform:translateY(8px);transition:opacity .36s ease,transform .36s cubic-bezier(.2,.9,.2,1)}
+  .card.visible{opacity:1;transform:none}
+  .panel h3{margin:0 0 12px 0;font-size:18px}
+  .row{display:flex;gap:12px;margin-bottom:10px}
+  .col{flex:1}
+  label{display:block;font-size:13px;margin-bottom:6px;color:rgba(255,255,255,0.95)}
+  input{width:100%;padding:9px;border-radius:8px;border:1px solid rgba(255,255,255,0.
+
+Dima, [03.11.2025 10:34]
+06);background:rgba(255,255,255,0.02);color:var(--text);font-size:15px;outline:none}
+  .resultBox{margin-top:12px;padding:12px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.03);font-weight:700}
+  .tiersTable{width:100%;border-collapse:collapse;margin-top:8px}
+  .tiersTable th,.tiersTable td{padding:6px 8px;text-align:left;font-size:13px;border-bottom:1px dashed rgba(255,255,255,0.03)}
+  .note{font-size:13px;color:rgba(255,255,255,0.8);margin-top:8px}
+
+  /* small screens */
+  @media (max-width:780px){
+    .row{flex-direction:column}
+    .bigBtn{min-width:120px;padding:12px 14px}
+    .card{margin:120px 12px 40px}
+  }
+</style>
+</head>
+<body>
+  <div class="bg" aria-hidden="true">
+    <div class="layer euro"></div>
+    <div class="layer dollar"></div>
+  </div>
+
+  <div class="topbar" id="topbar" aria-hidden="true">
+    <div class="tab" id="tab-pay">Выплата</div>
+    <div class="tab" id="tab-stick">Наклейки</div>
+    <div class="tab" id="tab-fuel">Расход топлива</div>
+  </div>
+
+  <!-- center menu fixed -->
+  <div class="menu-fixed" id="menu">
+    <h1>Выберите инструмент</h1>
+    <div class="bigBtns">
+      <div class="bigBtn" data-open="pay">Выплата</div>
+      <div class="bigBtn" data-open="stick">Наклейки</div>
+      <div class="bigBtn" data-open="fuel">Расход топлива</div>
+    </div>
+    <div class="note">Все поля по умолчанию пустые — вводите свои значения.</div>
+  </div>
+
+  <!-- main content card (hidden until selection) -->
+  <div class="container">
+    <div class="card" id="card">
+      <div class="panel" id="panel-main">
+        <!-- injected -->
+      </div>
+    </div>
+  </div>
+
+<script>
+/* helpers */
+const menu = document.getElementById('menu');
+const card = document.getElementById('card');
+const topbar = document.getElementById('topbar');
+const panelMain = document.getElementById('panel-main');
+const tabs = { pay: document.getElementById('tab-pay'), stick: document.getElementById('tab-stick'), fuel: document.getElementById('tab-fuel') };
+let active = null;
+function money(v){ return Number(v).toFixed(2); }
+function parseNum(v){ const n = parseFloat(v); return isFinite(n) ? n : 0; }
+
+/* open handlers */
+document.querySelectorAll('.bigBtn').forEach(b=>b.addEventListener('click', ()=>openTool(b.dataset.open)));
+tabs.pay.addEventListener('click', ()=>openTool('pay'));
+tabs.stick.addEventListener('click', ()=>openTool('stick'));
+tabs.fuel.addEventListener('click', ()=>openTool('fuel'));
+
+function openTool(name){
+  active = name;
+  // hide menu
+  menu.classList.add('hidden');
+  // show topbar and card
+  topbar.classList.add('visible');
+  card.classList.add('visible');
+  // mark active tab
+  Object.keys(tabs).forEach(k=>tabs[k].classList.toggle('active', k===name));
+  renderPanel(name);
+  // scroll to card on small screens
+  if(window.innerWidth < 780) setTimeout(()=>card.scrollIntoView({behavior:'smooth',block:'center'}),180);
+}
+
+/* render content */
+const tiers = [
+  {start:1,end:299,rate:1.70},
+  {start:300,end:399,rate:1.80},
+  {start:400,end:499,rate:2.00},
+  {start:500,end:599,rate:2.20},
+  {start:600,end:Infinity,rate:2.50}
+];
+
+function renderPanel(tab){
+  if(tab==='pay'){
+    panelMain.innerHTML = `
+      <h3>Выплата — Bolt + Uber</h3>
+      <div class="row">
+        <div class="col"><label>Bolt — Сумма нетто (PLN)</label><input id="boltNet" type="number"></div>
+        <div class="col"><label>Bolt — Наличные (PLN)</label><input id="boltCash" type="number"></div>
+      </div>
+      <div class="row">
+        <div class="col"><label>Uber — Сумма нетто (PLN)</label><input id="uberNet" type="number"></div>
+        <div class="col"><label>Uber — Наличные (PLN)</label><input id="uberCash" type="number"></div>
+      </div>
+      <div class="row">
+        <div class="col"><label>Процент вычета (%) — вручную</label><input id="payPercent" type="number" placeholder="например 8"></div>
+        <div class="col"><label>Фиксированная сумма (PLN) — вручную</label><input id="payFixed" type="number" placeholder="например 150"></div>
+
+Dima, [03.11.2025 10:34]
+</div>
+      <div class="resultBox" id="payResult">Введите данные — результат появится здесь.</div>`;
+    ['boltNet','boltCash','uberNet','uberCash','payPercent','payFixed'].forEach(id=>{
+      const el=document.getElementById(id); if(el) el.addEventListener('input', calculatePay);
+    });
+    calculatePay();
+  } else if(tab==='stick'){
+    panelMain.innerHTML = `
+      <h3>Наклейки — ступенчатый расчёт</h3>
+      <div class="row">
+        <div class="col"><label>Количество поездок (целое)</label><input id="stickTrips" type="number" placeholder="например 442"></div>
+        <div class="col"><label>Процент вычета (%) — вручную</label><input id="stickPercent" type="number" placeholder="например 8"></div>
+      </div>
+      <div class="small">Ставки (точно как в таблице):</div>
+      <table class="tiersTable" aria-hidden="true"><tr><th>Диапазон</th><th>Ставка (PLN)</th></tr>
+        <tr><td>1–299</td><td>1.70</td></tr>
+        <tr><td>300–399</td><td>1.80</td></tr>
+        <tr><td>400–499</td><td>2.00</td></tr>
+        <tr><td>500–599</td><td>2.20</td></tr>
+        <tr><td>≥600</td><td>2.50</td></tr>
+      </table>
+      <div class="resultBox" id="stickResult">Введите количество поездок — результат появится здесь.</div>`;
+    ['stickTrips','stickPercent'].forEach(id=>{const el=document.getElementById(id); if(el) el.addEventListener('input', calculateStick);});
+    calculateStick();
+  } else if(tab==='fuel'){
+    panelMain.innerHTML = `
+      <h3>Расход топлива</h3>
+      <div class="row">
+        <div class="col"><label>Пробег (км)</label><input id="fuelKm" type="number" placeholder="например 200"></div>
+        <div class="col"><label>Заправлено (литры)</label><input id="fuelL" type="number" placeholder="например 20"></div>
+      </div>
+      <div class="row">
+        <div class="col"><label>Цена за литр (PLN) — опционально</label><input id="fuelPrice" type="number" placeholder="например 6.50"></div>
+        <div class="col"><div class="note">Если цена не введена — будет показан только расход (л/100 км).</div></div>
+      </div>
+      <div class="resultBox" id="fuelResult">Введите данные — результат появится здесь.</div>`;
+    ['fuelKm','fuelL','fuelPrice'].forEach(id=>{const el=document.getElementById(id); if(el) el.addEventListener('input', calculateFuel);});
+    calculateFuel();
+  }
+}
+
+/* calculations */
+function calculatePay(){
+  const boltNet=parseNum(document.getElementById('boltNet')?.value);
+  const boltCash=parseNum(document.getElementById('boltCash')?.value);
+  const uberNet=parseNum(document.getElementById('uberNet')?.value);
+  const uberCash=parseNum(document.getElementById('uberCash')?.value);
+  const percent=parseNum(document.getElementById('payPercent')?.value);
+  const fixed=parseNum(document.getElementById('payFixed')?.value);
+  const totalNet = boltNet + uberNet;
+  const afterPercent = totalNet * (1 - (percent || 0)/100);
+  const afterCash = afterPercent - (boltCash + uberCash);
+  const final = afterCash - (fixed || 0);
+  const el=document.getElementById('payResult');
+  if(el){
+    el.innerHTML = `
+      Общая нетто: <b>${money(totalNet)} PLN</b><br>
+      После вычета ${isFinite(percent) && percent!==0 ? percent+'%' : '0%'}: <b>${money(afterPercent)} PLN</b><br>
+      Минус наличные: <b>${money(boltCash+uberCash)} PLN</b><br>
+      Минус фикс.: <b>${money(fixed)} PLN</b><br>
+      <div style="margin-top:8px;color:#bfffb0">Итог: <b>${money(final)} PLN</b></div>`;
+  }
+}
+
+function calculateStick(){
+  const n=Math.max(0, Math.floor(parseNum(document.getElementById('stickTrips')?.value)));
+  const percent=parseNum(document.getElementById('stickPercent')?.value) || 0;
+  const el=document.getElementById('stickResult');
+  if(!el) return;
+  if(n < 250){ el.innerHTML = Всего поездок: <b>${n}</b> — меньше 250 → оплата не начисляется.; return; }
+  let total=0; const breakdown=[];
+  for(const t of tiers){
+    const lower=t.start; const upper=Math.min(n, t.end===Infinity? n : t.end);
+    if(upper>=lower){
+      const count = upper - lower + 1;
+      const sum = +(count * t.rate);
+      total += sum;
+
+Dima, [03.11.2025 10:34]
+breakdown.push({range: ${lower}–${t.end===Infinity?'∞':t.end}, count, rate: t.rate, sum});
+    }
+    if(upper===n) break;
+  }
+  total = +total.toFixed(2);
+  const afterPercent = +(total * (1 - percent/100)).toFixed(2);
+  let html = <div>Всего поездок: <b>${n}</b></div>;
+  html += <table class="tiersTable"><thead><tr><th>Диапазон</th><th>Кол-во</th><th>Ставка</th><th>Сумма</th></tr></thead><tbody>;
+  for(const b of breakdown) html += <tr><td>${b.range}</td><td>${b.count}</td><td>${b.rate.toFixed(2)}</td><td>${b.sum.toFixed(2)}</td></tr>;
+  html += </tbody></table>;
+  html += <div style="margin-top:8px">Общая сумма: <b>${total.toFixed(2)} PLN</b></div>;
+  html += <div>После вычета ${percent}%: <b>${afterPercent.toFixed(2)} PLN</b></div>;
+  el.innerHTML = html;
+}
+
+function calculateFuel(){
+  const km=parseNum(document.getElementById('fuelKm')?.value);
+  const liters=parseNum(document.getElementById('fuelL')?.value);
+  const price=parseNum(document.getElementById('fuelPrice')?.value);
+  const el=document.getElementById('fuelResult');
+  if(!el) return;
+  if(km<=0 || liters<=0){ el.innerHTML = Введите пробег (км) и заправленные литры (>0).; return; }
+  const litersPer100 = (liters / km) * 100;
+  let html = Расход: <b>${litersPer100.toFixed(2)} л/100 км</b>;
+  if(price>0){
+    const costPerKm = (liters * price) / km;
+    html += <br>Стоимость 1 км: <b>${costPerKm.toFixed(2)} PLN</b><div class="note">(По цене ${price.toFixed(2)} PLN/л)</div>;
+  } else {
+    html += <div class="note">Цена не введена — показываем только расход.</div>;
+  }
+  el.innerHTML = html;
+}
+
+/* init: keep menu visible; clicking active tab also opens panel if menu was closed */
+document.addEventListener('DOMContentLoaded', ()=>{/* wait for user */});
+</script>
+</body>
+</html>
